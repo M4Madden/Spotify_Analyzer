@@ -19,21 +19,45 @@ public class MainController {
 
     @FXML
     private void initialize() {
+        acc_name.setText("Not linked");
+        playlist_title.setText("Select a playlist");
+        song_title.setText("Song details");
+
+        // When user clicks a playlist, load its tracks into song_list
         playlist_list.getSelectionModel().selectedItemProperty().addListener((obs, old, sel) -> {
             if (sel == null || dataService == null) return;
 
+            playlist_title.setText("Loading " + sel.name() + "...");
+            song_list.getItems().clear();
+            data_list.getItems().clear();
+
             new Thread(() -> {
+                List<TrackItem> tracks = dataService.getPlaylistTracks(sel.id());
+                Platform.runLater(() -> {
+                    playlist_title.setText(sel.name() + " (" + tracks.size() + " songs)");
+                    song_list.getItems().setAll(tracks);
+                });
             }).start();
         });
+
+        // When user clicks a song, show its details in data_list
+        song_list.getSelectionModel().selectedItemProperty().addListener((obs, old, track) -> {
+            if (track == null) return;
+
+            song_title.setText(track.name());
+            int totalSec = track.durationMs() / 1000;
+            String duration = String.format("%d:%02d", totalSec / 60, totalSec % 60);
+
+            data_list.getItems().setAll(
+                    "Title: " + track.name(),
+                    "Artist: " + track.artists(),
+                    "Album: " + track.album(),
+                    "Release Date: " + track.releaseDate(),
+                    "Duration: " + duration
+            );
+        });
     }
-    public record TrackItem(String id, String name, String artists, String album,
-                        int durationMs, String releaseDate) {
-    @Override
-    public String toString() {
-        return name;   // what the ListView shows
-    }
-}
-/*
+
     @FXML
     private void onLinkSpotify() {
         linkSpotify.setDisable(true);
@@ -45,7 +69,7 @@ public class MainController {
                 dataService = new SpotifyDataService(api);
 
                 String userName = dataService.getUserDisplayName();
-                //List<PlaylistItem> playlists = dataService.getUserPlaylists();
+                List<PlaylistItem> playlists = dataService.getUserPlaylists();
 
                 Platform.runLater(() -> {
                     acc_name.setText(userName);
@@ -59,7 +83,7 @@ public class MainController {
             }
         }).start();
     }
-*/
+
     @FXML
     private void onClose() {
         Platform.exit();
